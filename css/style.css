@@ -3303,12 +3303,56 @@ body.site-ready {
 }
 
 @media (max-width: 899px) {
+  .nav-inner {
+    gap: 8px;
+  }
+
+  .nav-logo {
+    gap: 8px;
+    font-size: 0.98rem;
+  }
+
+  .nav-logo-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
   .nav-menu {
     display: none;
   }
 
+  .nav-actions {
+    gap: 6px;
+    margin-left: auto;
+    flex-wrap: nowrap;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .nav-actions .btn-sm,
+  .nav-actions .demo-badge {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .btn-theme,
+  .btn-hamburger,
+  .btn-icon {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
   .btn-hamburger {
     display: inline-flex;
+    font-size: 1.2rem;
+    flex-shrink: 0;
   }
 
   .hero-content {
@@ -3363,6 +3407,41 @@ body.site-ready {
 @media (max-width: 519px) {
   :root {
     --nav-h: 60px;
+  }
+
+  .nav-inner {
+    gap: 6px;
+  }
+
+  .nav-logo {
+    gap: 6px;
+    font-size: 0.88rem;
+  }
+
+  .nav-logo-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  .nav-actions {
+    gap: 4px;
+    max-width: none;
+  }
+
+  .nav-actions .btn-sm,
+  .nav-actions .demo-badge {
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 0.7rem;
+    max-width: none;
+  }
+
+  .btn-theme,
+  .btn-hamburger,
+  .btn-icon {
+    min-width: 32px;
+    min-height: 32px;
   }
 
   .features-grid,

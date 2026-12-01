@@ -53,9 +53,18 @@ export function loginAs(role) {
   updateAuthUI();
 }
 
+function syncRoleNavButtons() {
+  const canAdd = can('create');
+  const btnTambah = document.getElementById('btn-tambah-data');
+  const mobileBtnTambah = document.getElementById('mobile-btn-tambah-data');
+  if (btnTambah) btnTambah.style.display = canAdd ? 'inline-flex' : 'none';
+  if (mobileBtnTambah) mobileBtnTambah.style.display = canAdd ? 'flex' : 'none';
+}
+
 export function updateAuthUI() {
   const user = getCurrentUser();
   const role = getCurrentRole();
+  const isCompactMobile = window.innerWidth <= 600;
 
   const btnLogin = document.getElementById('btn-login');
   const btnTambah = document.getElementById('btn-tambah-data');
@@ -64,12 +73,20 @@ export function updateAuthUI() {
   const footerAdmin = document.getElementById('footer-admin-link');
 
   if (btnLogin) {
-    btnLogin.textContent = user ? `${escapeHtml(user.nama)} (Ganti)` : 'Masuk';
+    if (!user) {
+      btnLogin.textContent = 'Masuk';
+    } else if (isCompactMobile) {
+      btnLogin.textContent = role === 'admin' ? 'Admin' : 'Pemilik';
+    } else {
+      btnLogin.textContent = `${escapeHtml(user.nama)} (Ganti)`;
+    }
   }
+  syncRoleNavButtons();
   if (btnTambah) {
-    btnTambah.style.display = can('create') ? 'inline-flex' : 'none';
+    btnTambah.textContent = isCompactMobile ? '+ Data' : '+ Tambah Data';
   }
   if (btnAdmin) {
+    btnAdmin.textContent = isCompactMobile ? 'Admin' : '⚙ Panel Admin';
     btnAdmin.style.display = role === 'admin' ? 'inline-flex' : 'none';
   }
   if (mobileBtnAdmin) {
