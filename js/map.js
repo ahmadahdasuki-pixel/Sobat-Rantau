@@ -1,6 +1,6 @@
 /**
  * Sobat Rantau v2.1 — js/map.js
- * Peta Leaflet + Rute Perantau (Loker -> Kos -> Warung) + Panel Sekitar Kerja.
+ * Peta Leaflet Berwarna + Rute Perantau (Loker -> Kos -> Warung) + Panel Sekitar Kerja.
  */
 
 import { Store, facilities, haversineKm, formatRp, escapeHtml } from './data.js';
@@ -21,20 +21,79 @@ const SAMARINDA_CENTER = [-0.4948, 117.1436];
 function createPinIcon(color, label) {
   return L.divIcon({
     className: 'sr-map-pin',
-    html: `<div style="background:${color};color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.3);">${label}</div>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 15]
+    html: `<div style="background:${color};color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;border:2.5px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.32);">${label}</div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16]
   });
+}
+
+function updateExternalMapsLink(lat, lng) {
+  const extBtn = document.getElementById('btn-open-google-maps');
+  if (extBtn) {
+    extBtn.href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  }
+}
+
+function drawHighlightedRoute(points, color = '#F4A340') {
+  if (!routeLayer || !Array.isArray(points) || points.length < 2) return;
+
+  // Lapisan dasar putih agar jalur menonjol di atas jalan raya saat di-zoom
+  L.polyline(points, {
+    color: '#ffffff',
+    weight: 7,
+    opacity: 0.92,
+    lineCap: 'round',
+    lineJoin: 'round'
+  }).addTo(routeLayer);
+
+  // Lapisan utama berwarna + animasi aliran arah
+  L.polyline(points, {
+    color,
+    weight: 4,
+    opacity: 0.95,
+    dashArray: '8, 8',
+    lineCap: 'round',
+    lineJoin: 'round',
+    className: 'route-line-animated'
+  }).addTo(routeLayer);
 }
 
 export function initMap() {
   const container = document.getElementById('map');
   if (!container || typeof L === 'undefined') return;
 
-  map = L.map('map').setView(SAMARINDA_CENTER, 13);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
+  map = L.map('map', {
+    center: SAMARINDA_CENTER,
+    zoom: 15,
+    minZoom: 12,
+    maxZoom: 20,        // Zoom lebih dalam hingga detail gang & bangunan
+    zoomSnap: 0.5,      // Zoom bertahap halus saat scroll mouse / pinch
+    zoomDelta: 1,
+    zoomControl: false  // Dipindahkan ke kanan bawah agar rapi
+  });
+
+  // Tile layer penuh warna (biru sungai, kuning jalan utama, hijau taman)
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+
+  // Kontrol zoom di kanan bawah
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+  // Tombol "Buka di Maps" di kiri atas peta
+  const openMapsControl = L.control({ position: 'topleft' });
+  openMapsControl.onAdd = function () {
+    const link = L.DomUtil.create('a', 'map-open-external-btn');
+    link.id = 'btn-open-google-maps';
+    link.href = `https://www.google.com/maps/search/?api=1&query=${SAMARINDA_CENTER[0]},${SAMARINDA_CENTER[1]}`;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.innerHTML = 'Buka di Maps ↗';
+    L.DomEvent.disableClickPropagation(link);
+    return link;
+  };
+  openMapsControl.addTo(map);
 
   routeLayer = L.layerGroup().addTo(map);
 }
@@ -72,7 +131,12 @@ export function selectJobOnMap(job) {
     .bindPopup(`<strong>${escapeHtml(job.judul)}</strong><br>${escapeHtml(job.area)}`)
     .openPopup();
 
-  map.setView([job.lat, job.lng], 14);
+  updateExternalMapsLink(job.lat, job.lng);
+  map.flyTo([job.lat, job.lng], 16, {
+    animate: true,
+    duration: 0.85
+  });
+
   requestAnimationFrame(() => map?.invalidateSize());
   renderMapItems();
   renderSidePanel();
@@ -155,22 +219,18 @@ function renderMapItems() {
     });
   }
 
-  // Gambar garis rute perantau: Loker -> Kos terdekat -> Warung terdekat
+  // Gambar garis rute perantau dua lapis: Loker -> Kos terdekat -> Warung terdekat
   if (selectedJob && housings.length && eateries.length) {
     const nearestKos = housings[0];
     const nearestWarung = eateries[0];
-    L.polyline(
+    drawHighlightedRoute(
       [
         [selectedJob.lat, selectedJob.lng],
         [nearestKos.lat, nearestKos.lng],
         [nearestWarung.lat, nearestWarung.lng]
       ],
-      {
-        color: '#F4A340',
-        weight: 4,
-        dashArray: '8, 8'
-      }
-    ).addTo(routeLayer);
+      '#F4A340'
+    );
   }
 }
 
@@ -227,11 +287,29 @@ export function renderSidePanel() {
 export function focusMapPoint(lat, lng, category, id) {
   activePointKey = `${category}:${id}`;
   renderSidePanel();
+  updateExternalMapsLink(lat, lng);
+
   if (map) {
-    map.setView([lat, lng], 16);
+    map.flyTo([lat, lng], 17.5, {
+      animate: true,
+      duration: 0.85
+    });
     const targetMarker = markerByKey.get(activePointKey);
     if (targetMarker) targetMarker.openPopup();
+
+    // Gambar rute langsung dari titik kerja aktif ke lokasi yang diklik agar jalurnya jelas
+    if (selectedJob && routeLayer) {
+      routeLayer.clearLayers();
+      drawHighlightedRoute(
+        [
+          [selectedJob.lat, selectedJob.lng],
+          [lat, lng]
+        ],
+        category === 'housing' ? '#1F3D2B' : category === 'eatery' ? '#F4A340' : '#1e6091'
+      );
+    }
   }
+
   if (category === 'eatery' && typeof window.openEateryPanel === 'function') {
     window.openEateryPanel(id);
   }

@@ -18,8 +18,13 @@ const FIELD_MAP = {
 const ALL_INPUT_IDS = Object.values(FIELD_MAP);
 
 const MAX_LIMITS = {
+  'calc-gaji': 100000000,
+  'calc-kos': 50000000,
+  'calc-makan-per-kali': 5000000,
   'calc-makan-kali-hari': 10,
-  'calc-makan-hari-bulan': 31
+  'calc-makan-hari-bulan': 31,
+  'calc-transport': 20000000,
+  'calc-lain': 50000000
 };
 
 const autofillSource = {
@@ -226,12 +231,13 @@ export function autofillFromHousing(housing) {
   recalculate();
 }
 
-export function autofillFromMealPackage(dailyTotal, eateryName) {
-  const perMeal = Math.round(dailyTotal / 3);
+export function autofillFromMealPackage(dailyTotal, eateryName, freq = 2) {
+  const safeFreq = Math.max(1, Math.min(10, Number(freq) || 2));
+  const perMeal = Math.round(dailyTotal / safeFreq);
   setInputValue(FIELD_MAP.makanPerKali, perMeal, false);
-  setInputValue(FIELD_MAP.makanKaliHari, 3, false);
+  setInputValue(FIELD_MAP.makanKaliHari, safeFreq, false);
   setInputValue(FIELD_MAP.makanHariBulan, 30, false);
-  autofillSource.meal = `${eateryName} (${formatRp(dailyTotal)}/hari)`;
+  autofillSource.meal = `${eateryName} (${formatRp(dailyTotal)}/hari · ${safeFreq}x)`;
   updateAutofillSummary();
   recalculate();
 }
@@ -253,11 +259,11 @@ export function initCalc(onBudgetChange = null) {
         input.dataset.empty = '1';
       } else {
         input.dataset.empty = '0';
-        if (MAX_LIMITS[id]) {
-          const capped = Math.min(MAX_LIMITS[id], Number(digitsOnly));
-          if (String(capped) !== digitsOnly) {
-            input.value = String(capped);
-          }
+        const limit = MAX_LIMITS[id];
+        const cleanNum = limit ? Math.min(limit, Number(digitsOnly)) : Number(digitsOnly);
+        const nextStr = String(cleanNum);
+        if (input.value !== nextStr) {
+          input.value = nextStr;
         }
       }
       recalculate();

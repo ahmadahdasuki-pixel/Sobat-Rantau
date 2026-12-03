@@ -13,6 +13,14 @@ let onDataSavedCallback = null;
 let tempMenus = [];
 let uploadedDataUrl = '';
 
+function openFormPanelDom() {
+  const panel = document.getElementById('form-panel');
+  const backdrop = document.getElementById('form-panel-backdrop');
+  if (panel) panel.classList.add('open');
+  if (backdrop) backdrop.classList.add('open');
+  document.body.classList.add('form-panel-active');
+}
+
 export function initForms(onSaved) {
   onDataSavedCallback = onSaved;
   if (!document.getElementById('form-panel')) {
@@ -30,12 +38,23 @@ export function initForms(onSaved) {
     document.body.appendChild(panel);
     document.getElementById('btn-close-form-panel').addEventListener('click', closeFormPanel);
   }
+  const backdrop = document.getElementById('form-panel-backdrop');
+  if (backdrop && !backdrop.dataset.bound) {
+    backdrop.dataset.bound = '1';
+    backdrop.addEventListener('click', closeFormPanel);
+  }
+  window.closeFormPanel = closeFormPanel;
 }
 
 export function closeFormPanel() {
   const panel = document.getElementById('form-panel');
+  const backdrop = document.getElementById('form-panel-backdrop');
   if (panel) panel.classList.remove('open');
-  document.body.classList.remove('form-panel-active');
+  if (backdrop) backdrop.classList.remove('open');
+  const adminOpen = document.getElementById('admin-panel')?.classList.contains('open');
+  if (!adminOpen) {
+    document.body.classList.remove('form-panel-active');
+  }
   if (pickerMap) {
     pickerMap.remove();
     pickerMap = null;
@@ -44,7 +63,6 @@ export function closeFormPanel() {
 
 export function openAddDataSelector() {
   if (!can('create')) return;
-  const panel = document.getElementById('form-panel');
   const title = document.getElementById('form-panel-title');
   const body = document.getElementById('form-panel-body');
 
@@ -59,8 +77,7 @@ export function openAddDataSelector() {
       <button type="button" class="btn btn-outline btn-block" id="pick-form-eatery">+ Tambah Warung Makan &amp; Menu</button>
     </div>
   `;
-  panel.classList.add('open');
-  document.body.classList.add('form-panel-active');
+  openFormPanelDom();
 
   document.getElementById('pick-form-job').onclick = () => openJobForm(null);
   document.getElementById('pick-form-housing').onclick = () => openHousingForm(null);
@@ -171,7 +188,7 @@ export function openJobForm(existing = null) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <div class="form-group">
           <label class="form-label">Batas Lamaran <span class="required">*</span></label>
-          <input type="date" id="f-job-deadline" class="form-control" value="${existing?.batas_lamaran || getRelativeDate(21)}" required />
+          <input type="date" id="f-job-deadline" class="form-control" min="${getRelativeDate(0)}" value="${existing?.batas_lamaran || getRelativeDate(21)}" required />
         </div>
         <div class="form-group">
           <label class="form-label">WhatsApp HRD <span class="required">*</span></label>
@@ -194,35 +211,59 @@ export function openJobForm(existing = null) {
     </form>
   `;
 
-  panel.classList.add('open');
-  document.body.classList.add('form-panel-active');
+  openFormPanelDom();
   mountMapPicker('job-picker-map', 'f-job-lat', 'f-job-lng', lat, lng);
   document.getElementById('btn-cancel-job').onclick = closeFormPanel;
 
   document.getElementById('crud-job-form').onsubmit = (e) => {
     e.preventDefault();
+    const formEl = e.target;
+    formEl.querySelectorAll('.is-invalid').forEach((el) => el.classList.remove('is-invalid'));
     const errEl = document.getElementById('f-job-err');
-    const judul = document.getElementById('f-job-judul').value.trim();
-    const gajiMin = Number(document.getElementById('f-job-gaji-min').value);
-    const gajiMax = Number(document.getElementById('f-job-gaji-max').value);
-    const deadline = document.getElementById('f-job-deadline').value;
-    const wa = document.getElementById('f-job-wa').value.trim();
-    const deskripsi = document.getElementById('f-job-deskripsi').value.trim();
+    errEl.textContent = '';
 
-    if (!judul || !deskripsi) {
-      errEl.textContent = 'Judul posisi dan deskripsi wajib diisi.';
+    const judulEl = document.getElementById('f-job-judul');
+    const deskEl = document.getElementById('f-job-deskripsi');
+    const gajiMinEl = document.getElementById('f-job-gaji-min');
+    const gajiMaxEl = document.getElementById('f-job-gaji-max');
+    const deadlineEl = document.getElementById('f-job-deadline');
+    const waEl = document.getElementById('f-job-wa');
+
+    const judul = judulEl.value.trim();
+    const gajiMin = Number(gajiMinEl.value);
+    const gajiMax = Number(gajiMaxEl.value);
+    const deadline = deadlineEl.value;
+    const wa = waEl.value.trim();
+    const deskripsi = deskEl.value.trim();
+
+    if (judul.length < 3) {
+      judulEl.classList.add('is-invalid');
+      errEl.textContent = 'Judul posisi wajib diisi minimal 3 karakter.';
       return;
     }
-    if (gajiMin <= 0 || gajiMax < gajiMin) {
-      errEl.textContent = 'Gaji harus positif dan gaji maksimal tidak boleh lebih kecil dari gaji minimal.';
+    if (deskripsi.length < 10) {
+      deskEl.classList.add('is-invalid');
+      errEl.textContent = 'Deskripsi pekerjaan wajib diisi minimal 10 karakter.';
       return;
     }
-    if (!deadline || new Date(`${deadline}T23:59:59`).getTime() < Date.now()) {
+    if (!Number.isFinite(gajiMin) || gajiMin < 500000) {
+      gajiMinEl.classList.add('is-invalid');
+      errEl.textContent = 'Gaji minimal harus valid (minimal Rp 500.000).';
+      return;
+    }
+    if (!Number.isFinite(gajiMax) || gajiMax < gajiMin) {
+      gajiMaxEl.classList.add('is-invalid');
+      errEl.textContent = 'Gaji maksimal tidak boleh lebih kecil dari gaji minimal.';
+      return;
+    }
+    if (!deadline || deadline < getRelativeDate(0)) {
+      deadlineEl.classList.add('is-invalid');
       errEl.textContent = 'Batas lamaran tidak boleh tanggal yang sudah lewat.';
       return;
     }
     if (!validatePhone(wa)) {
-      errEl.textContent = 'Format nomor WhatsApp tidak valid (gunakan awalan 08 atau 628).';
+      waEl.classList.add('is-invalid');
+      errEl.textContent = 'Format nomor WhatsApp tidak valid (gunakan awalan 08 atau 628, 10–14 digit).';
       return;
     }
 
@@ -266,7 +307,6 @@ export function openHousingForm(existing = null) {
   uploadedDataUrl = existing?.foto || 'h1';
   const lat = existing?.lat ?? -0.4932;
   const lng = existing?.lng ?? 117.1450;
-  const panel = document.getElementById('form-panel');
   document.getElementById('form-panel-title').textContent = existing ? 'Edit Kos / Kontrakan' : 'Tambah Kos / Kontrakan';
 
   document.getElementById('form-panel-body').innerHTML = `
@@ -275,7 +315,7 @@ export function openHousingForm(existing = null) {
         <label class="form-label">Nama Kos / Kontrakan <span class="required">*</span></label>
         <input type="text" id="f-kos-nama" class="form-control" value="${escapeHtml(existing?.nama || '')}" required />
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
         <div class="form-group">
           <label class="form-label">Tipe</label>
           <select id="f-kos-tipe" class="form-control">
@@ -285,15 +325,25 @@ export function openHousingForm(existing = null) {
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Harga per Bulan (Rp) <span class="required">*</span></label>
-          <input type="number" id="f-kos-harga" class="form-control" min="0" value="${existing?.harga ?? 750000}" required />
+          <label class="form-label">Harga / Bulan (Rp) <span class="required">*</span></label>
+          <input type="number" id="f-kos-harga" class="form-control" min="100000" value="${existing?.harga ?? 750000}" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sisa Kamar <span class="required">*</span></label>
+          <input type="number" id="f-kos-sisa" class="form-control" min="0" max="100" value="${existing?.sisa_kamar ?? 3}" required />
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Area Samarinda</label>
-        <select id="f-kos-area" class="form-control">
-          ${['Samarinda Kota', 'Samarinda Ulu', 'Gunung Kelua', 'Samarinda Seberang', 'Sungai Pinang'].map((a) => `<option ${existing?.area === a ? 'selected' : ''}>${a}</option>`).join('')}
-        </select>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group">
+          <label class="form-label">Area Samarinda</label>
+          <select id="f-kos-area" class="form-control">
+            ${['Samarinda Kota', 'Samarinda Ulu', 'Gunung Kelua', 'Samarinda Seberang', 'Sungai Pinang'].map((a) => `<option ${existing?.area === a ? 'selected' : ''}>${a}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Alamat Lengkap</label>
+          <input type="text" id="f-kos-alamat" class="form-control" placeholder="Jl. ..." value="${escapeHtml(existing?.alamat || '')}" />
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Fasilitas (pisahkan koma)</label>
@@ -304,7 +354,7 @@ export function openHousingForm(existing = null) {
         <input type="tel" id="f-kos-wa" class="form-control" value="${escapeHtml(existing?.wa || '6281254002201')}" required />
       </div>
       <div class="form-group">
-        <label class="form-label">Upload Foto Kos (otomatis dikompres)</label>
+        <label class="form-label">Upload Foto Kos (JPG/PNG/WebP, maks. 8 MB)</label>
         <input type="file" id="f-kos-file" accept="image/*" class="form-control" />
       </div>
       <div class="form-group">
@@ -323,29 +373,58 @@ export function openHousingForm(existing = null) {
     </form>
   `;
 
-  panel.classList.add('open');
-  document.body.classList.add('form-panel-active');
+  openFormPanelDom();
   mountMapPicker('kos-picker-map', 'f-kos-lat', 'f-kos-lng', lat, lng);
   document.getElementById('btn-cancel-kos').onclick = closeFormPanel;
 
   document.getElementById('f-kos-file').onchange = async (e) => {
     const file = e.target.files?.[0];
-    if (file) uploadedDataUrl = await compressImageFile(file);
+    const errEl = document.getElementById('f-kos-err');
+    if (!file) return;
+    try {
+      uploadedDataUrl = await compressImageFile(file);
+      errEl.textContent = '';
+    } catch (err) {
+      errEl.textContent = err?.message || 'File gambar tidak valid.';
+      e.target.value = '';
+    }
   };
 
   document.getElementById('crud-housing-form').onsubmit = (e) => {
     e.preventDefault();
+    const formEl = e.target;
+    formEl.querySelectorAll('.is-invalid').forEach((el) => el.classList.remove('is-invalid'));
     const errEl = document.getElementById('f-kos-err');
-    const nama = document.getElementById('f-kos-nama').value.trim();
-    const harga = Number(document.getElementById('f-kos-harga').value);
-    const wa = document.getElementById('f-kos-wa').value.trim();
+    errEl.textContent = '';
 
-    if (!nama || harga <= 0) {
-      errEl.textContent = 'Nama kos wajib diisi dan harga sewa harus lebih dari 0.';
+    const namaEl = document.getElementById('f-kos-nama');
+    const hargaEl = document.getElementById('f-kos-harga');
+    const sisaEl = document.getElementById('f-kos-sisa');
+    const waEl = document.getElementById('f-kos-wa');
+
+    const nama = namaEl.value.trim();
+    const harga = Number(hargaEl.value);
+    const sisaKamar = Number(sisaEl.value);
+    const wa = waEl.value.trim();
+
+    if (nama.length < 3) {
+      namaEl.classList.add('is-invalid');
+      errEl.textContent = 'Nama kos wajib diisi minimal 3 karakter.';
+      return;
+    }
+    if (!Number.isFinite(harga) || harga < 100000) {
+      hargaEl.classList.add('is-invalid');
+      errEl.textContent = 'Harga sewa kos minimal Rp 100.000 per bulan.';
+      return;
+    }
+    if (!Number.isInteger(sisaKamar) || sisaKamar < 0 || sisaKamar > 100) {
+      sisaEl.classList.add('is-invalid');
+      errEl.textContent = 'Sisa kamar harus berupa angka bulat antara 0 hingga 100.';
       return;
     }
     if (!validatePhone(wa)) {
-      errEl.textContent = 'Format nomor WhatsApp tidak valid.';
+      waEl.classList.add('is-invalid');
+      errEl.textContent = 'Format nomor WhatsApp tidak valid (awalan 08 atau 628, 10–14 digit).';
       return;
     }
 
@@ -354,7 +433,9 @@ export function openHousingForm(existing = null) {
       nama,
       tipe: document.getElementById('f-kos-tipe').value,
       harga,
+      sisa_kamar: sisaKamar,
       area: document.getElementById('f-kos-area').value,
+      alamat: document.getElementById('f-kos-alamat').value.trim(),
       fasilitas: document.getElementById('f-kos-fasilitas').value.split(',').map((s) => s.trim()).filter(Boolean),
       wa: normalizeWa(wa),
       foto: uploadedDataUrl || 'h1',
@@ -390,7 +471,6 @@ export function openEateryForm(existing = null) {
 
   const lat = existing?.lat ?? -0.4940;
   const lng = existing?.lng ?? 117.1442;
-  const panel = document.getElementById('form-panel');
   document.getElementById('form-panel-title').textContent = existing ? 'Edit Warung & Menu' : 'Tambah Warung & Menu';
 
   document.getElementById('form-panel-body').innerHTML = `
@@ -412,16 +492,20 @@ export function openEateryForm(existing = null) {
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">Upload Foto Warung (otomatis dikompres)</label>
+        <label class="form-label">Alamat Warung</label>
+        <input type="text" id="f-eat-alamat" class="form-control" placeholder="Jl. ..." value="${escapeHtml(existing?.alamat || '')}" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Upload Foto Warung (JPG/PNG/WebP, maks. 8 MB)</label>
         <input type="file" id="f-eat-file" accept="image/*" class="form-control" />
       </div>
 
       <div class="form-group">
-        <label class="form-label">Daftar Menu Warung</label>
+        <label class="form-label">Daftar Menu Warung <span class="required">*</span></label>
         <div id="f-eat-menu-list"></div>
         <div style="display:grid;grid-template-columns:1.3fr 0.9fr 0.9fr auto;gap:6px;margin-top:8px;">
           <input type="text" id="new-menu-nama" class="form-control" placeholder="Nama menu" />
-          <input type="number" id="new-menu-harga" class="form-control" placeholder="Harga" min="0" />
+          <input type="number" id="new-menu-harga" class="form-control" placeholder="Harga (Rp)" min="500" />
           <select id="new-menu-kelompok" class="form-control">
             <option value="makanan">Makanan</option>
             <option value="minuman">Minuman</option>
@@ -468,37 +552,87 @@ export function openEateryForm(existing = null) {
   };
 
   renderTempMenus();
-  panel.classList.add('open');
-  document.body.classList.add('form-panel-active');
+  openFormPanelDom();
   mountMapPicker('eat-picker-map', 'f-eat-lat', 'f-eat-lng', lat, lng);
 
   document.getElementById('btn-cancel-eat').onclick = closeFormPanel;
   document.getElementById('f-eat-file').onchange = async (e) => {
     const file = e.target.files?.[0];
-    if (file) uploadedDataUrl = await compressImageFile(file);
+    const errEl = document.getElementById('f-eat-err');
+    if (!file) return;
+    try {
+      uploadedDataUrl = await compressImageFile(file);
+      errEl.textContent = '';
+    } catch (err) {
+      errEl.textContent = err?.message || 'File gambar tidak valid.';
+      e.target.value = '';
+    }
   };
 
   document.getElementById('btn-add-temp-menu').onclick = () => {
-    const nama = document.getElementById('new-menu-nama').value.trim();
-    const harga = Number(document.getElementById('new-menu-harga').value);
+    const errEl = document.getElementById('f-eat-err');
+    const namaEl = document.getElementById('new-menu-nama');
+    const hargaEl = document.getElementById('new-menu-harga');
+    const nama = namaEl.value.trim();
+    const harga = Number(hargaEl.value);
     const kelompok = document.getElementById('new-menu-kelompok').value;
-    if (!nama || harga <= 0) return;
-    tempMenus.push({ nama, harga, kelompok, favorit: false });
-    document.getElementById('new-menu-nama').value = '';
-    document.getElementById('new-menu-harga').value = '';
+
+    namaEl.classList.remove('is-invalid');
+    hargaEl.classList.remove('is-invalid');
+
+    if (nama.length < 2) {
+      namaEl.classList.add('is-invalid');
+      errEl.textContent = 'Nama menu minimal 2 karakter.';
+      return;
+    }
+    if (!Number.isFinite(harga) || harga < 500) {
+      hargaEl.classList.add('is-invalid');
+      errEl.textContent = 'Harga menu minimal Rp 500.';
+      return;
+    }
+
+    errEl.textContent = '';
+    tempMenus.push({ nama, harga: Math.round(harga), kelompok, favorit: false });
+    namaEl.value = '';
+    hargaEl.value = '';
     renderTempMenus();
   };
 
   document.getElementById('crud-eatery-form').onsubmit = (e) => {
     e.preventDefault();
+    const formEl = e.target;
+    formEl.querySelectorAll('.is-invalid').forEach((el) => el.classList.remove('is-invalid'));
     const errEl = document.getElementById('f-eat-err');
-    const nama = document.getElementById('f-eat-nama').value.trim();
-    const jam = document.getElementById('f-eat-jam').value.trim();
+    errEl.textContent = '';
 
-    if (!nama || !jam) {
-      errEl.textContent = 'Nama warung dan jam buka wajib diisi.';
+    const namaEl = document.getElementById('f-eat-nama');
+    const jamEl = document.getElementById('f-eat-jam');
+    const nama = namaEl.value.trim();
+    const jam = jamEl.value.trim();
+
+    if (nama.length < 3) {
+      namaEl.classList.add('is-invalid');
+      errEl.textContent = 'Nama warung minimal 3 karakter.';
       return;
     }
+    if (jam.length < 3) {
+      jamEl.classList.add('is-invalid');
+      errEl.textContent = 'Jam buka warung wajib diisi.';
+      return;
+    }
+
+    // Jika user sudah mengetik menu di baris input tapi lupa klik "+ Menu", bantu tambahkan otomatis jika valid
+    const pendingMenuNama = document.getElementById('new-menu-nama')?.value.trim();
+    const pendingMenuHarga = Number(document.getElementById('new-menu-harga')?.value);
+    if (pendingMenuNama && pendingMenuHarga >= 500) {
+      tempMenus.push({
+        nama: pendingMenuNama,
+        harga: Math.round(pendingMenuHarga),
+        kelompok: document.getElementById('new-menu-kelompok').value,
+        favorit: false
+      });
+    }
+
     if (!tempMenus.length) {
       errEl.textContent = 'Tambahkan minimal 1 menu untuk warung.';
       return;
@@ -509,6 +643,7 @@ export function openEateryForm(existing = null) {
       nama,
       jam_buka: jam,
       area: document.getElementById('f-eat-area').value,
+      alamat: document.getElementById('f-eat-alamat').value.trim(),
       foto: uploadedDataUrl || 'eat1',
       lat: parseFloat(document.getElementById('f-eat-lat').value),
       lng: parseFloat(document.getElementById('f-eat-lng').value),

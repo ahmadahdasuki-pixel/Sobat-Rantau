@@ -13,7 +13,7 @@ import {
   daysUntilDeadline
 } from './data.js';
 import { can } from './auth.js';
-import { PHOTO_PATHS, renderSmartImg, compressImageFile } from './images.js';
+import { PHOTO_PATHS, renderSmartImg, getItemImageSrc, createFallbackDataUrl, compressImageFile } from './images.js';
 
 let selectedMenuQuantities = {};
 let activeEateryId = null;
@@ -66,7 +66,7 @@ export function renderJobs(jobs, selectedJobId = null) {
   if (!jobs.length) {
     grid.innerHTML = `
       <div class="empty-state">
-        ${renderSmartImg('empty-loker', 'Belum ada lowongan cocok', { width: 120, height: 90, fallbackLabel: 'KOSONG' })}
+        <img src="${createFallbackDataUrl('BELUM ADA LOKER', '4:3')}" alt="Belum ada lowongan cocok" width="120" height="90" />
         <h3>Belum ada loker yang cocok</h3>
         <p>Coba ubah kata kunci atau filter sektor dan area Samarinda.</p>
       </div>
@@ -81,9 +81,14 @@ export function renderJobs(jobs, selectedJobId = null) {
     const sisaHari = daysUntilDeadline(job.batas_lamaran);
     const isSaved = savedIds.includes(job.id);
     const preview = getNearestHousingSummary(job);
+    const bannerSrc = getItemImageSrc(job, 'loker');
+    const bannerFallback = createFallbackDataUrl('LOKER SAMARINDA', '16:9');
 
     return `
-      <article class="job-card ${selectedJobId === job.id ? 'selected' : ''}" role="listitem" onclick="openJobDetail('${job.id}')">
+      <article class="job-card ${selectedJobId === job.id ? 'selected' : ''}" role="listitem" onclick="openJobDetail('${escapeHtml(job.id)}')">
+        <div class="job-card-banner">
+          <img src="${escapeHtml(bannerSrc)}" alt="${escapeHtml(job.judul)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${bannerFallback}';" />
+        </div>
         <div class="job-card-header">
           ${renderSmartImg(emp.logo, escapeHtml(emp.nama), { width: 44, height: 44, className: 'job-logo', fallbackLabel: emp.nama.slice(0, 4) })}
           <div style="flex:1;min-width:0;">
@@ -112,13 +117,24 @@ export function renderJobs(jobs, selectedJobId = null) {
 
         <div class="job-footer">
           <span class="job-deadline ${sisaHari <= 5 ? 'urgent' : ''}">
-            ${sisaHari > 0 ? `Sisa ${sisaHari} hari` : 'Hari terakhir'}
+            Sisa ${Math.max(0, sisaHari)} hari
           </span>
-          <div style="display:flex;align-items:center;gap:6px;" onclick="event.stopPropagation()">
-            ${can('edit', job) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="editItem('job','${job.id}')">Edit</button>` : ''}
-            ${can('archive', job) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveItem('job','${job.id}')">Arsip</button>` : ''}
-            <button type="button" class="btn-save-job ${isSaved ? 'saved' : ''}" onclick="toggleSaveJob('${job.id}')" aria-label="Simpan loker ${escapeHtml(job.judul)}">
+          <div class="job-footer-actions">
+            <button
+              type="button"
+              class="btn-save-job ${isSaved ? 'saved' : ''}"
+              aria-label="Simpan lowongan"
+              title="${isSaved ? 'Tersimpan' : 'Simpan lowongan'}"
+              onclick="event.stopPropagation(); toggleSaveJob('${escapeHtml(job.id)}')"
+            >
               ${isSaved ? '★' : '☆'}
+            </button>
+            <button
+              type="button"
+              class="btn-detail-loker"
+              onclick="event.stopPropagation(); switchDirectoryTab('loker', '${escapeHtml(job.id)}')"
+            >
+              Detail &amp; Lamar <span aria-hidden="true">→</span>
             </button>
           </div>
         </div>
@@ -189,7 +205,7 @@ export function renderHousings(housings) {
   if (!housings.length) {
     grid.innerHTML = `
       <div class="empty-state">
-        ${renderSmartImg('empty-kos', 'Tidak ada kos cocok', { width: 120, height: 90, fallbackLabel: 'KOSONG' })}
+        <img src="${createFallbackDataUrl('TIDAK ADA KOS', '4:3')}" alt="Tidak ada kos cocok" width="120" height="90" />
         <h3>Tidak ada kos sesuai filter</h3>
         <p>Longgarkan batas harga atau pilih area Samarinda lainnya.</p>
       </div>
@@ -198,34 +214,37 @@ export function renderHousings(housings) {
   }
 
   grid.innerHTML = housings.map((h) => {
-    const waMsg = encodeURIComponent(`Halo pemilik ${h.nama}, saya tertarik dengan kamar kos (${formatRp(h.harga)}/bulan) yang tercantum di Sobat Rantau.`);
+    const sisa = Store.getSisaKamar(h);
+    const imgSrc = getItemImageSrc(h, 'kos');
+    const fallback = createFallbackDataUrl('FOTO KOS', '4:3');
+    const facs = Array.isArray(h.fasilitas) && h.fasilitas.length ? h.fasilitas.slice(0, 3) : ['WiFi', 'Kasur & Lemari'];
+
     return `
       <article class="housing-card" role="listitem">
         <div class="housing-img-wrap">
-          ${renderSmartImg(h.foto, escapeHtml(h.nama), { width: 400, height: 300, fallbackLabel: 'FOTO KOS' })}
-          <span class="housing-type-badge">${escapeHtml(h.tipe.toUpperCase())}</span>
+          <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(h.nama)}" width="400" height="300" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}';" />
+          <span class="housing-type-badge">${escapeHtml((h.tipe || 'Campur').toUpperCase())}</span>
+          <span class="housing-sisa-badge">${sisa > 0 ? `🚪 Sisa ${sisa} kamar kosong` : '❌ Kamar Penuh'}</span>
         </div>
         <div class="housing-body">
+          <div class="housing-footer" style="margin-top:0;margin-bottom:4px;">
+            <span>📍 ${escapeHtml(h.area || 'Samarinda')}</span>
+            <span style="font-weight:800;color:var(--clr-orange-dark);">★ ${escapeHtml(String(h.rating || '4.6'))}</span>
+          </div>
           <h3 class="housing-name">${escapeHtml(h.nama)}</h3>
           <div class="housing-price">${formatRp(h.harga)} <span>/ bulan</span></div>
           <div class="housing-facilities">
-            ${(h.fasilitas || []).map((f) => `<span class="housing-fac-tag">${escapeHtml(f)}</span>`).join('')}
+            ${facs.map((f) => `<span class="housing-fac-tag">✓ ${escapeHtml(f)}</span>`).join('')}
           </div>
-          <div class="housing-footer">
-            <span>${escapeHtml(h.area)} · ★ ${h.rating}</span>
-          </div>
-          <div style="display:flex;gap:8px;margin-top:12px;">
-            <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="useHousingInCalc('${h.id}')">
-              Pakai di Kalkulator
+          <div style="display:flex;gap:8px;margin-top:auto;">
+            <button type="button" class="btn btn-primary btn-sm btn-block" onclick="switchDirectoryTab('kos', '${escapeHtml(String(h.id))}')">
+              🏠 Detail &amp; Booking Kamar (${sisa > 0 ? 'Sisa ' + sisa : 'Penuh'})
             </button>
-            <a href="https://wa.me/${h.wa}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
-              WhatsApp
-            </a>
           </div>
           ${can('edit', h) || can('archive', h) ? `
             <div style="display:flex;gap:6px;margin-top:8px;">
-              ${can('edit', h) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="editItem('housing','${h.id}')">Edit</button>` : ''}
-              ${can('archive', h) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveItem('housing','${h.id}')">Arsipkan</button>` : ''}
+              ${can('edit', h) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="editItem('housing','${escapeHtml(h.id)}')">Edit</button>` : ''}
+              ${can('archive', h) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveItem('housing','${escapeHtml(h.id)}')">Arsipkan</button>` : ''}
             </div>
           ` : ''}
         </div>
@@ -242,7 +261,7 @@ export function renderEateries(eateries) {
   if (!eateries.length) {
     grid.innerHTML = `
       <div class="empty-state">
-        ${renderSmartImg('empty-makan', 'Belum ada warung', { width: 120, height: 90, fallbackLabel: 'KOSONG' })}
+        <img src="${createFallbackDataUrl('BELUM ADA WARUNG', '4:3')}" alt="Belum ada warung" width="120" height="90" />
         <h3>Belum ada warung terdaftar</h3>
       </div>
     `;
@@ -254,11 +273,13 @@ export function renderEateries(eateries) {
     const prices = menus.map((m) => m.harga);
     const minP = prices.length ? Math.min(...prices) : 12000;
     const maxP = prices.length ? Math.max(...prices) : 18000;
+    const imgSrc = getItemImageSrc(e, 'warung');
+    const fallback = createFallbackDataUrl('FOTO WARUNG', '4:3');
 
     return `
-      <article class="housing-card" role="listitem" style="cursor:pointer;" onclick="openEateryPanel('${e.id}')">
+      <article class="housing-card" role="listitem" style="cursor:pointer;" onclick="openEateryPanel('${escapeHtml(e.id)}')">
         <div class="housing-img-wrap">
-          ${renderSmartImg(e.foto, escapeHtml(e.nama), { width: 400, height: 300, fallbackLabel: 'FOTO WARUNG' })}
+          <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(e.nama)}" width="400" height="300" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${fallback}';" />
           <span class="housing-type-badge">${menus.length} Menu</span>
         </div>
         <div class="housing-body">
@@ -266,14 +287,14 @@ export function renderEateries(eateries) {
           <div class="housing-price">${formatRp(minP)} – ${formatRp(maxP)} <span>/ porsi</span></div>
           <div class="housing-footer">
             <span>${escapeHtml(e.area)} · ${escapeHtml(e.jam_buka)}</span>
-            <span>★ ${e.rating}</span>
+            <span>★ ${escapeHtml(String(e.rating || '4.6'))}</span>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px;" onclick="event.stopPropagation()">
-            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="openEateryPanel('${e.id}')">
+            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="openEateryPanel('${escapeHtml(e.id)}')">
               Lihat Menu &amp; Paket
             </button>
-            ${can('edit', e) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="editItem('eatery','${e.id}')">Edit</button>` : ''}
-            ${can('archive', e) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveItem('eatery','${e.id}')">Arsip</button>` : ''}
+            ${can('edit', e) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="editItem('eatery','${escapeHtml(e.id)}')">Edit</button>` : ''}
+            ${can('archive', e) ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveItem('eatery','${escapeHtml(e.id)}')">Arsip</button>` : ''}
           </div>
         </div>
       </article>
@@ -430,6 +451,8 @@ export function renderAdminPanel() {
   const housings = Store.getHousings();
   const eateries = Store.getEateries();
   const reports = Store.getReports();
+  const apps = Store.getApplications();
+  const bookings = Store.getBookings();
 
   const waitingCount =
     jobs.filter((x) => x.status === 'menunggu').length +
@@ -437,11 +460,12 @@ export function renderAdminPanel() {
     eateries.filter((x) => x.status === 'menunggu').length;
   const newReports = reports.filter((r) => r.status === 'baru').length;
 
-  const kpiEl = document.getElementById('admin-kpi');
+  const kpiEl = document.getElementById('admin-kpi-grid');
   if (kpiEl) {
     kpiEl.innerHTML = `
       <div class="kpi-card"><span class="kpi-number">${Store.getActiveJobs().length}</span><span class="kpi-label">Loker Aktif</span></div>
       <div class="kpi-card"><span class="kpi-number">${waitingCount}</span><span class="kpi-label">Menunggu Verifikasi</span></div>
+      <div class="kpi-card"><span class="kpi-number">${apps.length + bookings.length}</span><span class="kpi-label">Pelamar &amp; Booking Kos</span></div>
       <div class="kpi-card"><span class="kpi-number">${newReports}</span><span class="kpi-label">Laporan Baru</span></div>
     `;
   }
@@ -459,19 +483,24 @@ export function renderAdminPanel() {
       const entity = type === 'jobs' ? 'job' : type === 'housings' ? 'housing' : 'eatery';
       return `
         <tr>
-          <td><strong>${escapeHtml(name)}</strong></td>
+          <td>
+            <strong>${escapeHtml(name)}</strong>
+            ${item.sektor ? `<div style="font-size:0.75rem;color:var(--clr-text-sec);">${escapeHtml(item.sektor)}</div>` : ''}
+          </td>
           <td>${escapeHtml(item.area || '-')}</td>
           <td><span class="status-badge">${escapeHtml(item.status)}</span></td>
-          <td style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${item.status !== 'aktif' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="adminApprove('${entity}','${item.id}')">Setujui</button>` : ''}
-            ${item.status !== 'ditolak' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="adminReject('${entity}','${item.id}')">Tolak</button>` : ''}
-            <button type="button" class="btn btn-ghost btn-sm" onclick="editItem('${entity}','${item.id}')">Edit</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="archiveItem('${entity}','${item.id}')">Arsip</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="adminDeletePermanent('${entity}','${item.id}')">Hapus</button>
+          <td>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${item.status !== 'aktif' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="adminApprove('${entity}','${escapeHtml(item.id)}')">Setujui</button>` : ''}
+              ${item.status !== 'ditolak' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="adminReject('${entity}','${escapeHtml(item.id)}')">Tolak</button>` : ''}
+              <button type="button" class="btn btn-ghost btn-sm" onclick="editItem('${entity}','${escapeHtml(item.id)}')">Edit</button>
+              ${item.status !== 'arsip' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveItem('${entity}','${escapeHtml(item.id)}')">Arsip</button>` : ''}
+              <button type="button" class="btn btn-danger btn-sm" onclick="adminDeletePermanent('${entity}','${escapeHtml(item.id)}')">Hapus</button>
+            </div>
           </td>
         </tr>
       `;
-    }).join('') || '<tr><td colspan="4">Tidak ada data pada filter ini.</td></tr>';
+    }).join('') || '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--clr-text-sec);">Tidak ada data pada filter ini.</td></tr>';
   }
 
   // Antrean laporan
@@ -489,45 +518,65 @@ export function renderAdminPanel() {
           <td>
             <strong>${escapeHtml(r.alasan)}</strong>
             <div style="font-size:0.78rem;color:var(--clr-text-sec);">${escapeHtml(r.detail || '-')}</div>
+            ${r.catatan_admin ? `<div style="font-size:0.74rem;color:var(--clr-primary-dark);margin-top:3px;">Catatan: ${escapeHtml(r.catatan_admin)}</div>` : ''}
           </td>
           <td><span class="status-badge">${escapeHtml(r.status)}</span></td>
           <td>
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
-              ${job ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openJobDetail('${job.id}')">Buka Loker</button>` : ''}
-              ${job ? `<button type="button" class="btn btn-danger btn-sm" onclick="adminActionReport('${r.id}','ditindak','${job.id}')">Arsipkan Loker</button>` : ''}
-              <button type="button" class="btn btn-ghost btn-sm" onclick="adminActionReport('${r.id}','ditolak',null)">Tolak Laporan</button>
+              ${job ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openJobDetail('${escapeHtml(job.id)}')">Buka Loker</button>` : ''}
+              ${job && r.status !== 'ditindak' ? `<button type="button" class="btn btn-danger btn-sm" onclick="adminActionReport('${escapeHtml(r.id)}','ditindak','${escapeHtml(job.id)}')">Arsipkan Loker</button>` : ''}
+              ${r.status !== 'ditolak' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="adminActionReport('${escapeHtml(r.id)}','ditolak',null)">Tolak Laporan</button>` : ''}
             </div>
           </td>
         </tr>
       `;
-    }).join('') || '<tr><td colspan="4">Belum ada laporan masuk.</td></tr>';
+    }).join('') || '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--clr-text-sec);">Belum ada laporan masuk.</td></tr>';
   }
 
   // Tab Kelola Foto
   const fotoList = document.getElementById('admin-foto-list');
   if (fotoList) {
+    const customPhotos = Store.getCustomPhotos();
     const keys = Object.keys(PHOTO_PATHS);
-    fotoList.innerHTML = keys.map((k) => `
-      <div class="housing-card">
-        <div class="housing-img-wrap" style="height:120px;">
-          ${renderSmartImg(k, k, { width: 320, height: 180, fallbackLabel: k })}
+    fotoList.innerHTML = keys.map((k) => {
+      const hasCustom = Boolean(customPhotos[k]);
+      return `
+        <div class="housing-card">
+          <div class="housing-img-wrap" style="height:140px;">
+            ${renderSmartImg(k, k, { width: 320, height: 180, fallbackLabel: k })}
+            ${hasCustom ? '<span class="housing-type-badge">Diubah</span>' : ''}
+          </div>
+          <div class="housing-body">
+            <div class="housing-name">${escapeHtml(k)}</div>
+            <div style="font-size:0.74rem;color:var(--clr-text-sec);margin-bottom:8px;word-break:break-all;">${escapeHtml(PHOTO_PATHS[k])}</div>
+            <input type="file" accept="image/*" class="form-control" data-upload-slot="${escapeHtml(k)}" />
+            ${hasCustom ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px;" data-reset-slot="${escapeHtml(k)}">Kembalikan Foto Awal</button>` : ''}
+          </div>
         </div>
-        <div class="housing-body">
-          <div class="housing-name">${escapeHtml(k)}</div>
-          <div style="font-size:0.72rem;color:var(--clr-text-sec);margin-bottom:8px;">${escapeHtml(PHOTO_PATHS[k])}</div>
-          <input type="file" accept="image/*" class="form-control" data-upload-slot="${k}" />
-        </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
 
     fotoList.querySelectorAll('[data-upload-slot]').forEach((inp) => {
       inp.onchange = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const dataUrl = await compressImageFile(file);
-        Store.setCustomPhoto(inp.dataset.uploadSlot, dataUrl);
+        try {
+          const dataUrl = await compressImageFile(file);
+          Store.setCustomPhoto(inp.dataset.uploadSlot, dataUrl);
+          renderAdminPanel();
+          showToast(`Foto slot "${inp.dataset.uploadSlot}" diperbarui.`, 'success');
+        } catch (err) {
+          showToast(err?.message || 'Gagal mengunggah gambar.', 'error');
+          inp.value = '';
+        }
+      };
+    });
+
+    fotoList.querySelectorAll('[data-reset-slot]').forEach((btn) => {
+      btn.onclick = () => {
+        Store.setCustomPhoto(btn.dataset.resetSlot, null);
         renderAdminPanel();
-        showToast(`Foto slot "${inp.dataset.uploadSlot}" diperbarui.`, 'success');
+        showToast(`Foto slot "${btn.dataset.resetSlot}" dikembalikan ke awal.`, 'info');
       };
     });
   }

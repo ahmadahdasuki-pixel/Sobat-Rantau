@@ -6,16 +6,10 @@
 import { Store } from './data.js';
 
 export const PHOTO_PATHS = {
-  // Hero & UI
-  'hero-samarinda': 'assets/img/hero/hero-samarinda.svg',
-  'empty-loker': 'assets/img/ui/empty-loker.svg',
-  'empty-kos': 'assets/img/ui/empty-kos.svg',
-  'empty-makan': 'assets/img/ui/empty-makan.svg',
-  'avatar-pemilik': 'assets/img/ui/avatar-pemilik.svg',
-  'avatar-admin': 'assets/img/ui/avatar-admin.svg',
-  'og-image': 'assets/img/ui/og-image.svg',
+  // Hero Utama
+  'hero-samarinda': 'Tampilan Utama/images (1).jpg',
 
-  // Logo Pemberi Kerja (1:1)
+  // Logo & Foto Pemberi Kerja
   e1: 'perusahaan/images (12).jpg',
   e2: 'perusahaan/images (13).jpg',
   e3: 'perusahaan/images (14).jpg',
@@ -23,7 +17,7 @@ export const PHOTO_PATHS = {
   e5: 'perusahaan/images (16).jpg',
   e6: 'perusahaan/images (17).jpg',
   e7: 'perusahaan/images (18).jpg',
-  e8: 'perusahaan/images (18).jpg',
+  e8: 'perusahaan/images (19).jpg',
   e9: 'perusahaan/images (20).jpg',
 
   // Foto Kos (4:3)
@@ -48,16 +42,13 @@ export const PHOTO_PATHS = {
   eat7: 'makanan/soto banjar.jpg',
   eat8: 'makanan/prasmanan.jpg',
   eat9: 'makanan/nasi campur.jpg',
-  eat10: 'makanan/warung hemat.jpg',
-
-  // Menu (1:1)
-  'menu-makanan': 'assets/img/menu/makanan.svg',
-  'menu-minuman': 'assets/img/menu/minuman.svg',
-  'menu-paket': 'assets/img/menu/paket.svg'
+  eat10: 'makanan/warung hemat.jpg'
 };
 
+const JOB_PHOTO_KEYS = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9'];
+
 export function createFallbackDataUrl(label = 'FOTO', ratio = '4:3') {
-  const safeLabel = String(label).slice(0, 18);
+  const safeLabel = String(label).slice(0, 22);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
     <rect width="400" height="300" fill="#EEF6E7"/>
     <rect x="16" y="16" width="368" height="268" rx="16" fill="none" stroke="#A2CB8B" stroke-width="2" stroke-dasharray="6 6"/>
@@ -69,12 +60,49 @@ export function createFallbackDataUrl(label = 'FOTO', ratio = '4:3') {
 
 export function getImageSrc(keyOrDataUrl, fallbackLabel = 'SOBAT RANTAU') {
   if (!keyOrDataUrl) return createFallbackDataUrl(fallbackLabel);
-  if (keyOrDataUrl.startsWith('data:') || keyOrDataUrl.startsWith('http')) {
-    return keyOrDataUrl;
+  const raw = String(keyOrDataUrl).trim();
+  if (raw.startsWith('data:') || raw.startsWith('http') || raw.includes('/')) {
+    return raw;
   }
   const custom = Store.getCustomPhotos();
-  if (custom[keyOrDataUrl]) return custom[keyOrDataUrl];
-  return PHOTO_PATHS[keyOrDataUrl] || createFallbackDataUrl(fallbackLabel);
+  if (custom[raw]) return custom[raw];
+  return PHOTO_PATHS[raw] || createFallbackDataUrl(fallbackLabel);
+}
+
+/** Resolusi foto yang konsisten untuk Loker, Kos, dan Warung di Beranda maupun Direktori */
+export function getItemImageSrc(item, category = 'loker') {
+  const custom = Store.getCustomPhotos();
+  if (item?.id && custom[item.id]) return custom[item.id];
+
+  const raw = item?.foto || item?.gambar || item?.image || item?.img;
+  if (raw) {
+    const clean = String(raw).trim();
+    if (clean.startsWith('data:') || clean.startsWith('http') || clean.includes('/')) {
+      return clean;
+    }
+    if (custom[clean]) return custom[clean];
+    if (PHOTO_PATHS[clean]) return PHOTO_PATHS[clean];
+  }
+
+  if (category === 'loker') {
+    if (item?.employer_id && custom[item.employer_id]) return custom[item.employer_id];
+    if (item?.employer_id && PHOTO_PATHS[item.employer_id]) return PHOTO_PATHS[item.employer_id];
+    const num = parseInt(String(item?.id || '').replace(/\D/g, ''), 10) || 1;
+    const key = JOB_PHOTO_KEYS[(num - 1) % JOB_PHOTO_KEYS.length];
+    return PHOTO_PATHS[key];
+  }
+
+  if (category === 'kos') {
+    if (item?.id && PHOTO_PATHS[item.id]) return PHOTO_PATHS[item.id];
+    return PHOTO_PATHS.h1;
+  }
+
+  if (category === 'warung') {
+    if (item?.id && PHOTO_PATHS[item.id]) return PHOTO_PATHS[item.id];
+    return PHOTO_PATHS.eat1;
+  }
+
+  return createFallbackDataUrl('SOBAT RANTAU');
 }
 
 export function renderSmartImg(keyOrDataUrl, alt, { width = 400, height = 300, className = '', fallbackLabel = 'FOTO' } = {}) {
@@ -86,6 +114,14 @@ export function renderSmartImg(keyOrDataUrl, alt, { width = 400, height = 300, c
 /** Kompres gambar upload maksimal lebar/tinggi 900px */
 export function compressImageFile(file, maxDim = 900, quality = 0.78) {
   return new Promise((resolve, reject) => {
+    if (!file || !String(file.type || '').startsWith('image/')) {
+      reject(new Error('File harus berupa gambar (JPG, PNG, atau WebP).'));
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      reject(new Error('Ukuran gambar maksimal 8 MB.'));
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
@@ -107,10 +143,10 @@ export function compressImageFile(file, maxDim = 900, quality = 0.78) {
         ctx.drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
-      img.onerror = reject;
+      img.onerror = () => reject(new Error('Gagal memproses file gambar.'));
       img.src = e.target.result;
     };
-    reader.onerror = reject;
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
     reader.readAsDataURL(file);
   });
 }

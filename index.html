@@ -10,7 +10,13 @@
   <title>Sobat Rantau — Cari Loker & Tempat Tinggal di Samarinda</title>
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/01-base.css" />
+  <link rel="stylesheet" href="css/02-components.css" />
+  <link rel="stylesheet" href="css/03-layout.css" />
+  <link rel="stylesheet" href="css/04-home-sections.css" />
+  <link rel="stylesheet" href="css/05-listings-map.css" />
+  <link rel="stylesheet" href="css/06-calculator.css" />
+  <link rel="stylesheet" href="css/07-admin.css" />
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231F3D2B'/><text y='22' x='6' font-size='18'>🌿</text></svg>" />
 </head>
@@ -37,15 +43,45 @@
       </ul>
 
       <div class="nav-actions">
+        <!-- Tombol Aksi Khusus Role Aktif -->
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-mitra-workspace" style="display:none;" onclick="toggleMitraWorkspace()" aria-label="Buka ruang kerja mitra">
+          🏢 Ruang Mitra
+        </button>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-tambah-data" style="display:none;" onclick="openAddDataMenu()" aria-label="Tambah data loker, kos, atau warung">
           + Tambah Data
         </button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-admin" onclick="openAdmin()" style="display:none;" aria-label="Buka panel admin">
           ⚙ Panel Admin
         </button>
-        <button type="button" class="btn btn-nav-login btn-sm" id="btn-login" onclick="openAuthModal()" aria-label="Masuk ke akun">
-          Masuk
+
+        <!-- Dropdown Masuk (Saat Pengunjung) -->
+        <div class="auth-dropdown-wrap" id="auth-dropdown-wrap">
+          <button type="button" class="btn btn-nav-login btn-sm" id="btn-login" aria-haspopup="true" aria-expanded="false" aria-label="Masuk ke akun">
+            Masuk ▾
+          </button>
+          <div class="role-dropdown-menu" id="role-dropdown-menu" role="menu" hidden>
+            <button type="button" class="role-dropdown-item" data-role="pemilik" role="menuitem">
+              <span>🏢</span>
+              <div>
+                <strong>Mitra Usaha</strong>
+                <small>Kelola loker, kos &amp; warung</small>
+              </div>
+            </button>
+            <button type="button" class="role-dropdown-item" data-role="admin" role="menuitem">
+              <span>🛡️</span>
+              <div>
+                <strong>Administrator</strong>
+                <small>Moderasi &amp; pengaturan sistem</small>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tombol Keluar (Saat Sudah Login) -->
+        <button type="button" class="btn btn-danger btn-sm" id="btn-logout" style="display:none;" onclick="logoutUser()" aria-label="Keluar dari akun">
+          Keluar
         </button>
+
         <button type="button" class="btn-theme" id="btn-theme" aria-label="Ganti tema terang/gelap" title="Ganti tema">
           <span id="theme-icon">🌙</span>
         </button>
@@ -62,20 +98,70 @@
       <li role="none"><a href="#tempat-tinggal" class="nav-link" role="menuitem">Kos &amp; Kontrakan</a></li>
       <li role="none"><a href="#kuliner" class="nav-link" role="menuitem">Kuliner Murah</a></li>
       <li role="none"><a href="#anti-penipuan" class="nav-link" role="menuitem">Anti Penipuan</a></li>
+
+      <!-- Opsi Login Mobile (Saat Pengunjung) -->
+      <li role="none" id="mobile-auth-mitra">
+        <button type="button" class="nav-link" onclick="openRoleLoginModal('pemilik')" style="width:100%;text-align:left;" role="menuitem">🏢 Masuk sebagai Mitra Usaha</button>
+      </li>
+      <li role="none" id="mobile-auth-admin">
+        <button type="button" class="nav-link" onclick="openRoleLoginModal('admin')" style="width:100%;text-align:left;" role="menuitem">🛡️ Masuk sebagai Admin</button>
+      </li>
+
+      <!-- Menu Khusus Role (Saat Sudah Login) -->
       <li role="none">
-        <button type="button" class="nav-link" onclick="openAuthModal()" style="width:100%;text-align:left;" role="menuitem">🔑 Ganti Peran / Masuk</button>
+        <button type="button" class="nav-link" id="mobile-btn-mitra-ws" onclick="toggleMitraWorkspace()" style="width:100%;text-align:left;display:none;" role="menuitem">🏢 Ruang Kerja Mitra</button>
+      </li>
+      <li role="none">
+        <button type="button" class="nav-link" id="mobile-btn-tambah-data" onclick="openAddDataMenu()" style="width:100%;text-align:left;display:none;" role="menuitem">+ Tambah Data</button>
       </li>
       <li role="none">
         <button type="button" class="nav-link" id="mobile-btn-admin" onclick="openAdmin()" style="width:100%;text-align:left;display:none;" role="menuitem">⚙ Panel Admin</button>
       </li>
       <li role="none">
-    <button type="button" class="nav-link" id="mobile-btn-tambah-data" onclick="openAddDataMenu()" style="width:100%;text-align:left;display:none;" role="menuitem">+ Tambah Data</button>
-  </li>
-  <li role="none">
-    <button type="button" class="nav-link" id="mobile-btn-admin" onclick="openAdmin()" style="width:100%;text-align:left;display:none;" role="menuitem">⚙ Panel Admin</button>
-  </li>
+        <button type="button" class="nav-link" id="mobile-btn-logout" onclick="logoutUser()" style="width:100%;text-align:left;display:none;color:var(--clr-warn);" role="menuitem">🚪 Keluar Akun</button>
+      </li>
     </ul>
   </nav>
+
+  <!-- ─── WORKSPACE KHUSUS MITRA USAHA (Tampil saat login sebagai Mitra) ─── -->
+  <section id="mitra-workspace" class="mitra-workspace-section" aria-label="Ruang Kerja Mitra Usaha" hidden>
+    <div class="container">
+      <div class="mitra-ws-header">
+        <div>
+          <span class="section-label">Ruang Kerja Mitra Usaha</span>
+          <h2 class="section-title" id="mitra-ws-greeting">Dashboard Mitra Usaha</h2>
+          <p class="section-desc">Kelola daftar lowongan kerja, hunian kos, dan warung makan milik usaha Anda di Samarinda.</p>
+        </div>
+        <div class="mitra-ws-actions">
+          <button type="button" class="btn btn-primary" onclick="openAddDataMenu()">+ Tambah Data Baru</button>
+          <button type="button" class="btn btn-outline" onclick="toggleMitraWorkspace(false)">Lihat Beranda Pengunjung</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="mitra-kpi-grid"></div>
+
+      <div class="mitra-ws-tabs" role="tablist" aria-label="Kategori data mitra">
+        <button type="button" class="chip active" data-mitra-tab="jobs" role="tab" aria-selected="true">Lowongan Saya</button>
+        <button type="button" class="chip" data-mitra-tab="housings" role="tab" aria-selected="false">Kos Saya</button>
+        <button type="button" class="chip" data-mitra-tab="eateries" role="tab" aria-selected="false">Warung Saya</button>
+      </div>
+
+      <div class="admin-table-wrap">
+        <table class="admin-table" role="table" aria-label="Tabel data milik mitra">
+          <thead>
+            <tr>
+              <th>Judul / Nama Usaha</th>
+              <th>Area Samarinda</th>
+              <th>Nominal</th>
+              <th>Status Verifikasi</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="mitra-data-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 
   <main id="main-content">
     <!-- ─── HERO SECTION ─────────────────────────────────────────── -->
@@ -133,6 +219,38 @@
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section id="directory-tab-view" class="directory-tab-section" aria-label="Direktori Khusus" hidden>
+      <div class="container">
+        <!-- Bar Navigasi Tab Cepat Tanpa Reload Halaman -->
+        <div class="dir-top-bar">
+          <button type="button" class="btn btn-outline btn-sm" onclick="switchDirectoryTab('beranda')">
+            ← Kembali ke Beranda Utama
+          </button>
+
+          <div class="dir-tab-pills" role="tablist" aria-label="Pindah kategori direktori">
+            <button type="button" class="chip" data-dir-tab="loker" onclick="switchDirectoryTab('loker')">
+              💼 Semua Loker
+            </button>
+            <button type="button" class="chip" data-dir-tab="kos" onclick="switchDirectoryTab('kos')">
+              🏠 Kos &amp; Kontrakan
+            </button>
+            <button type="button" class="chip" data-dir-tab="warung" onclick="switchDirectoryTab('warung')">
+              🍛 Warung Makan
+            </button>
+          </div>
+        </div>
+
+        <!-- Header & Filter Dinamis Sesuai Urgensi Tab -->
+        <div class="dir-header-box" id="dir-header-box"></div>
+
+        <!-- Panel Detail Item Terpilih (Muncul di Atas Daftar Jika User Klik "Lihat Detail" Kos/Warung) -->
+        <div class="dir-focus-detail" id="dir-focus-detail" hidden></div>
+
+        <!-- Grid Daftar Penuh (2-3 Kolom Rapi, Bukan Horizontal Scroll) -->
+        <div class="dir-full-grid" id="dir-full-grid"></div>
       </div>
     </section>
 
@@ -302,44 +420,44 @@
     </section>
 
     <!-- ─── Rute Perantau & Peta Interaktif ───────────────────── -->
-    <section class="section section-alt scroll-section" id="map-section" aria-label="Peta rute perantau dan lokasi sekitar kerja">
+    <section id="map-section" class="section section-alt scroll-section" aria-label="Peta rute perantau dan lokasi sekitar kerja">
       <div class="container">
-        <div class="section-header section-header-split section-parallax reveal">
-          <div>
-            <div class="section-label">Rute Perantau · Peta Interaktif</div>
-            <h2 class="section-title">Kos, makan murah, dan fasilitas di sekitar kerja</h2>
-          </div>
-          <p class="section-desc">Pilih titik kerja untuk melihat jarak, rute terdekat, dan estimasi biaya harian di Samarinda.</p>
-        </div>
-
-        <div class="map-workspace reveal">
-          <div class="map-stage">
-            <div class="map-context-bar" id="map-context-bar" aria-live="polite">
-              <span class="map-context-dot" aria-hidden="true"></span>
-              <span class="map-context-text" id="map-context-text">Titik kerja aktif: Memuat lokasi...</span>
+        <div class="map-editorial-layout reveal">
+          <!-- Kolom Kiri: Heading, Deskripsi, Filter & Daftar Lokasi -->
+          <div class="map-editorial-left">
+            <div class="map-editorial-header">
+              <h2 class="map-editorial-title">Kos, makan murah, dan fasilitas <em>di sekitar kerja</em></h2>
+              <p class="map-editorial-desc">
+                Pilih titik kerja untuk melihat jalur terdekat, jarak tempuh, dan estimasi biaya harian di Samarinda.
+              </p>
             </div>
-            <div id="map" role="region" aria-label="Peta interaktif lokasi kerja, kos, warung, dan fasilitas"></div>
-            <div class="map-hint" id="map-hint" style="display:none;">Memuat peta Samarinda...</div>
-          </div>
 
-          <aside class="map-inspector" aria-label="Daftar lokasi sekitar kerja">
-            <div class="inspector-top">
-              <div class="panel-tabs" role="tablist" aria-label="Kategori lokasi sekitar">
+            <div class="map-controls-bar">
+              <div class="panel-tabs" role="tablist" aria-label="Kategori sekitar kerja">
                 <button type="button" class="panel-tab active" data-panel-tab="housing" role="tab" aria-selected="true">Kos</button>
                 <button type="button" class="panel-tab" data-panel-tab="eatery" role="tab" aria-selected="false">Makan</button>
                 <button type="button" class="panel-tab" data-panel-tab="facility" role="tab" aria-selected="false">Fasilitas</button>
               </div>
+
               <div class="panel-sort">
                 <label for="panel-sort-select" class="sr-only">Urutkan lokasi</label>
-                <select id="panel-sort-select" onchange="sortPanel(this.value)">
+                <select id="panel-sort-select" onchange="window.sortPanel(this.value)">
                   <option value="distance">Terdekat</option>
-                  <option value="price">Harga Terendah</option>
+                  <option value="price">Termurah</option>
                   <option value="rating">Rating Tertinggi</option>
                 </select>
               </div>
             </div>
-            <div class="panel-list" id="panel-list" role="list"></div>
-          </aside>
+
+            <div id="panel-list" class="panel-list" role="list" aria-live="polite"></div>
+          </div>
+
+          <!-- Kolom Kanan: Peta Interaktif Berwarna -->
+          <div class="map-editorial-right">
+            <div class="map-frame">
+              <div id="map" role="application" aria-label="Peta interaktif sekitar lokasi kerja"></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -676,7 +794,8 @@
         <ul class="footer-links">
           <li><a href="#anti-penipuan" class="footer-link">Panduan Anti Penipuan</a></li>
           <li><a href="#" class="footer-link" onclick="openReportModal(null);return false;">Laporkan Loker</a></li>
-          <li><a href="#" class="footer-link" onclick="openAuthModal();return false;">Masuk / Ganti Peran</a></li>
+          <li><a href="#" class="footer-link" onclick="openRoleLoginModal('pemilik');return false;">Masuk / Daftar Mitra</a></li>
+          <li><a href="#" class="footer-link" onclick="openRoleLoginModal('admin');return false;">Masuk Admin</a></li>
         </ul>
       </div>
 
@@ -726,29 +845,88 @@
     <div class="slide-panel-body" id="eatery-panel-body"></div>
   </aside>
   <div class="panel-backdrop" id="eatery-panel-backdrop" onclick="closeEateryPanel()"></div>
+  <div class="panel-backdrop" id="form-panel-backdrop"></div>
 
-  <!-- ─── Modal: Masuk & Peran Akun ─────────────────────────────── -->
+  <!-- ─── Modal: Form Login & Daftar Mitra (Pop-Up Autentikasi) ─── -->
   <div class="modal-overlay" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" aria-hidden="true">
     <div class="modal" style="max-width:440px;">
       <div class="modal-header">
-        <h2 class="modal-title" id="auth-modal-title">Masuk ke Akun</h2>
+        <div>
+          <span class="auth-role-badge" id="auth-role-badge">🏢 Mitra Usaha</span>
+          <h2 class="modal-title" id="auth-modal-title">Masuk sebagai Mitra Usaha</h2>
+        </div>
         <button type="button" class="btn-close-modal" onclick="closeAuthModal()" aria-label="Tutup modal masuk">✕</button>
       </div>
       <div class="modal-body">
-        <p style="font-size:0.86rem;color:var(--clr-text-sec);margin-bottom:18px;">
-          Pilih peran akses untuk mengelola lowongan, hunian, warung, atau moderasi platform.
-        </p>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <button type="button" class="btn btn-secondary btn-block" onclick="selectDemoRole('pemilik')">
-            Masuk sebagai Pemilik Usaha
+        <!-- Form Login (Admin / Mitra Usaha) -->
+        <form id="auth-login-form">
+          <input type="hidden" id="auth-selected-role" value="pemilik" />
+
+          <div class="form-group">
+            <label for="auth-username">Username / Email</label>
+            <input type="text" id="auth-username" class="form-control" placeholder="Masukkan username..." autocomplete="username" required />
+          </div>
+
+          <div class="form-group">
+            <label for="auth-password">Password</label>
+            <input type="password" id="auth-password" class="form-control" placeholder="Masukkan password..." autocomplete="current-password" required />
+            <label class="auth-checkbox-label">
+              <input type="checkbox" id="auth-show-password" />
+              <span>Lihat password</span>
+            </label>
+          </div>
+
+          <div class="auth-hint-box" id="auth-demo-hint"></div>
+          <p class="auth-error-alert" id="auth-error-msg" hidden></p>
+
+          <button type="submit" class="btn btn-primary btn-block" id="auth-submit-btn">
+            Mulai Login sebagai Mitra Usaha
           </button>
-          <button type="button" class="btn btn-primary btn-block" onclick="selectDemoRole('admin')">
-            Masuk sebagai Admin
+
+          <!-- Opsi Register Khusus Mitra Usaha -->
+          <div class="auth-switch-box" id="auth-register-prompt">
+            Belum punya akun Mitra Usaha?
+            <button type="button" class="auth-link-btn" id="btn-switch-to-register">Daftar Akun Mitra</button>
+          </div>
+        </form>
+
+        <!-- Form Register Khusus Mitra Usaha -->
+        <form id="auth-register-form" hidden>
+          <div class="form-group">
+            <label for="reg-mitra-name">Nama Usaha / Pemilik</label>
+            <input type="text" id="reg-mitra-name" class="form-control" placeholder="Contoh: Kos Berkah Samarinda" required />
+          </div>
+
+          <div class="form-group">
+            <label for="reg-mitra-username">Username Login</label>
+            <input type="text" id="reg-mitra-username" class="form-control" placeholder="Buat username tanpa spasi" required />
+          </div>
+
+          <div class="form-group">
+            <label for="reg-mitra-wa">Nomor WhatsApp Aktif</label>
+            <input type="tel" id="reg-mitra-wa" class="form-control" placeholder="0812xxxxxxxx" required />
+          </div>
+
+          <div class="form-group">
+            <label for="reg-mitra-password">Password</label>
+            <input type="password" id="reg-mitra-password" class="form-control" placeholder="Minimal 4 karakter" required />
+            <label class="auth-checkbox-label">
+              <input type="checkbox" id="reg-show-password" />
+              <span>Lihat password</span>
+            </label>
+          </div>
+
+          <p class="auth-error-alert" id="reg-error-msg" hidden></p>
+
+          <button type="submit" class="btn btn-primary btn-block">
+            Daftar &amp; Masuk sebagai Mitra Usaha
           </button>
-          <button type="button" class="btn btn-ghost btn-block" onclick="selectDemoRole('pengunjung')">
-            Kembali ke Pengunjung (Tanpa Akun)
-          </button>
-        </div>
+
+          <div class="auth-switch-box">
+            Sudah memiliki akun Mitra?
+            <button type="button" class="auth-link-btn" id="btn-switch-to-login">Kembali ke Login</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -782,9 +960,10 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="report-detail">Detail Tambahan (opsional)</label>
+            <label for="report-detail">Detail Tambahan (wajib jika memilih Lainnya)</label>
             <textarea id="report-detail" class="form-control" placeholder="Tuliskan detail temuanmu..." rows="3" maxlength="500"></textarea>
           </div>
+          <div id="report-form-err" class="form-error" style="margin-bottom:10px;"></div>
           <div style="display:flex;gap:10px;">
             <button type="submit" class="btn btn-danger" style="flex:1;">Kirim Laporan</button>
             <button type="button" class="btn btn-ghost" onclick="closeReportModal()">Batal</button>
@@ -797,97 +976,156 @@
   <!-- ─── Toast Container ───────────────────────────────────────── -->
   <div id="toast-container" aria-live="assertive" aria-atomic="true"></div>
 
-  <!-- ─── Panel Admin (Khusus Admin) ────────────────────────────── -->
-  <div id="admin-panel" role="dialog" aria-modal="true" aria-labelledby="admin-title" aria-hidden="true">
-    <div class="admin-header">
-      <div class="nav-logo-icon" aria-hidden="true">⚙</div>
-      <h1 id="admin-title">Panel Admin — Sobat Rantau</h1>
-      <button type="button" class="btn btn-hero-ghost btn-sm" onclick="closeAdmin()">
-        ✕ Tutup
-      </button>
-    </div>
-
-    <div class="admin-content">
-      <div class="kpi-grid" id="admin-kpi"></div>
-
-      <div class="admin-tabs" role="tablist">
-        <button type="button" class="admin-tab active" data-admin-tab="verifikasi" role="tab" aria-selected="true">Verifikasi &amp; Semua Data</button>
-        <button type="button" class="admin-tab" data-admin-tab="reports" role="tab" aria-selected="false">Antrean Laporan</button>
-        <button type="button" class="admin-tab" data-admin-tab="foto" role="tab" aria-selected="false">Kelola Foto</button>
-        <button type="button" class="admin-tab" data-admin-tab="settings" role="tab" aria-selected="false">Pengaturan &amp; Reset</button>
-      </div>
-
-      <div class="admin-tab-content active" id="admin-tab-verifikasi">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-          <select id="admin-data-type" class="filter-select" onchange="refreshAdminData()">
-            <option value="jobs">Lowongan Kerja</option>
-            <option value="housings">Kos &amp; Kontrakan</option>
-            <option value="eateries">Warung Makan</option>
-          </select>
-          <select id="admin-status-filter" class="filter-select" onchange="refreshAdminData()">
-            <option value="">Semua Status</option>
-            <option value="menunggu">Menunggu</option>
-            <option value="aktif">Aktif</option>
-            <option value="arsip">Arsip</option>
-            <option value="kedaluwarsa">Kedaluwarsa</option>
-            <option value="ditolak">Ditolak</option>
-          </select>
+  <!-- ─── Panel Admin Sidebar Layout (Khusus Admin) ─────────────── -->
+  <section id="admin-panel" role="dialog" aria-modal="true" aria-labelledby="admin-title" aria-hidden="true" aria-label="Panel Admin Sobat Rantau">
+    <div class="admin-sidebar-backdrop" id="admin-sidebar-backdrop"></div>
+    <aside class="admin-sidebar" aria-label="Menu Navigasi Admin">
+      <div class="admin-brand">
+        <span class="admin-brand-badge" aria-hidden="true">SR</span>
+        <div>
+          <div class="admin-brand-title">Sobat Rantau</div>
+          <div class="admin-brand-sub">Admin Workspace</div>
         </div>
-        <div class="admin-table-wrap">
-          <table class="admin-table" role="table" aria-label="Daftar data moderasi admin">
-            <thead>
-              <tr>
-                <th>Judul / Nama</th>
-                <th>Area</th>
-                <th>Status</th>
-                <th>Tindakan</th>
-              </tr>
-            </thead>
-            <tbody id="admin-data-tbody"></tbody>
-          </table>
+        <button type="button" class="admin-sidebar-close" id="btn-close-admin-sidebar" aria-label="Tutup menu admin">✕</button>
+      </div>
+
+      <div class="admin-nav-group" role="tablist" aria-label="Menu Panel Admin">
+        <span class="admin-nav-label">Moderasi &amp; Data</span>
+
+        <button type="button" class="admin-nav-btn admin-tab active" data-admin-tab="verifikasi" role="tab" aria-selected="true">
+          <span>🛡️ Verifikasi &amp; Semua Data</span>
+        </button>
+
+        <button type="button" class="admin-nav-btn admin-tab" data-admin-tab="pendaftar" role="tab" aria-selected="false">
+          <span>📋 Pelamar &amp; Booking Kos</span>
+        </button>
+
+        <button type="button" class="admin-nav-btn admin-tab" data-admin-tab="laporan" role="tab" aria-selected="false">
+          <span>🚩 Antrean Laporan</span>
+        </button>
+
+        <span class="admin-nav-label">Media &amp; Sistem</span>
+
+        <button type="button" class="admin-nav-btn admin-tab" data-admin-tab="foto" role="tab" aria-selected="false">
+          <span>🖼️ Kelola Foto</span>
+        </button>
+
+        <button type="button" class="admin-nav-btn admin-tab" data-admin-tab="pengaturan" role="tab" aria-selected="false">
+          <span>⚙️ Pengaturan dan Reset</span>
+        </button>
+      </div>
+
+      <div class="admin-sidebar-footer">
+        <button type="button" id="btn-close-admin" class="admin-exit-btn" onclick="closeAdmin()" aria-label="Keluar dari Panel Admin">
+          <span>🏠 Kembali ke Beranda</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-header">
+        <div class="admin-header-left">
+          <button type="button" id="btn-admin-hamburger" class="sr-admin-hamburger" aria-label="Buka menu Panel Admin" aria-expanded="false">
+            <span>☰</span>
+          </button>
+          <h1 id="admin-title">Panel Admin — Sobat Rantau</h1>
         </div>
-      </div>
-
-      <div class="admin-tab-content" id="admin-tab-reports">
-        <div class="admin-table-wrap">
-          <table class="admin-table" role="table" aria-label="Antrean laporan loker">
-            <thead>
-              <tr>
-                <th>Loker Terlapor</th>
-                <th>Alasan &amp; Detail</th>
-                <th>Status</th>
-                <th>Catatan Admin &amp; Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="admin-reports-tbody"></tbody>
-          </table>
+        <div class="admin-header-actions">
+          <span class="demo-badge">Mode Moderasi</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeAdmin()" aria-label="Kembali ke Beranda">
+            ← Beranda
+          </button>
         </div>
-      </div>
+      </header>
 
-      <div class="admin-tab-content" id="admin-tab-foto">
-        <div id="admin-foto-list" class="housing-grid"></div>
-      </div>
+      <div class="admin-content">
+        <div id="admin-kpi-grid" class="kpi-grid"></div>
 
-      <div class="admin-tab-content" id="admin-tab-settings">
-        <div class="calc-card" style="max-width:520px;">
-          <h3>Pengaturan UMK Samarinda</h3>
-          <div class="form-group">
-            <label for="admin-umk">Nilai UMK Samarinda (Rp)</label>
-            <input type="number" id="admin-umk" class="form-control" step="50000" min="0" />
+        <div id="admin-tab-verifikasi" class="admin-tab-content active" role="tabpanel">
+          <div id="admin-verifikasi-body">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+              <select id="admin-data-type" class="filter-select" style="flex:1 1 180px;" onchange="refreshAdminData()">
+                <option value="jobs">Lowongan Kerja</option>
+                <option value="housings">Kos &amp; Kontrakan</option>
+                <option value="eateries">Warung Makan</option>
+              </select>
+              <select id="admin-status-filter" class="filter-select" style="flex:1 1 180px;" onchange="refreshAdminData()">
+                <option value="">Semua Status</option>
+                <option value="menunggu">Menunggu</option>
+                <option value="aktif">Aktif</option>
+                <option value="arsip">Arsip</option>
+                <option value="kedaluwarsa">Kedaluwarsa</option>
+                <option value="ditolak">Ditolak</option>
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" onclick="openAddDataMenu()">
+                + Tambah Data
+              </button>
+            </div>
+            <div class="admin-table-wrap">
+              <table class="admin-table" role="table" aria-label="Daftar data moderasi admin">
+                <thead>
+                  <tr>
+                    <th>Judul / Nama</th>
+                    <th>Area</th>
+                    <th>Status</th>
+                    <th>Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-data-tbody"></tbody>
+              </table>
+            </div>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="saveUMK()">Simpan UMK</button>
+        </div>
 
-          <div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--clr-border);">
-            <h4 style="font-size:0.9rem;font-weight:700;color:var(--clr-warn);margin-bottom:8px;">Reset Data Awal</h4>
-            <p style="font-size:0.82rem;color:var(--clr-text-sec);margin-bottom:12px;">
-              Mengembalikan seluruh data (loker, kos, warung, menu, laporan, dan UMK) ke kondisi awal.
-            </p>
-            <button type="button" class="btn btn-danger btn-sm" onclick="resetDemoData()">Reset Data</button>
+        <div id="admin-tab-pendaftar" class="admin-tab-content" role="tabpanel"></div>
+
+        <div id="admin-tab-laporan" class="admin-tab-content" role="tabpanel">
+          <div id="admin-laporan-body">
+            <div class="admin-table-wrap">
+              <table class="admin-table" role="table" aria-label="Antrean laporan loker">
+                <thead>
+                  <tr>
+                    <th>Loker Terlapor</th>
+                    <th>Alasan &amp; Detail</th>
+                    <th>Status</th>
+                    <th>Catatan Admin &amp; Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-reports-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="admin-tab-foto" class="admin-tab-content" role="tabpanel">
+          <div id="admin-foto-body">
+            <div id="admin-foto-list" class="dir-full-grid"></div>
+          </div>
+        </div>
+
+        <div id="admin-tab-pengaturan" class="admin-tab-content" role="tabpanel">
+          <div id="admin-pengaturan-body">
+            <div class="calc-card" style="max-width:520px;">
+              <h3>Pengaturan UMK Samarinda</h3>
+              <div class="form-group">
+                <label for="admin-umk">Nilai UMK Samarinda (Rp)</label>
+                <input type="number" id="admin-umk" class="form-control" step="50000" min="500000" />
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveUMK()">Simpan UMK</button>
+
+              <div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--clr-border);">
+                <h4 style="font-size:0.9rem;font-weight:700;color:var(--clr-warn);margin-bottom:8px;">Reset Data Awal</h4>
+                <p style="font-size:0.82rem;color:var(--clr-text-sec);margin-bottom:12px;">
+                  Mengembalikan seluruh data (loker, kos, warung, menu, laporan, pelamar, booking, dan UMK) ke kondisi awal.
+                </p>
+                <button type="button" class="btn btn-danger btn-sm" onclick="resetDemoData()">Reset Data</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
+  </section>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module" src="js/app.js"></script>
